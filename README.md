@@ -32,7 +32,17 @@ py -3 -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-Generate fictional records and try a clean handoff. The generator requires a fresh directory.
+**Try one command after setup.** No personal files are required.
+
+```sh
+python -m cell_transit --demo --html review.html
+```
+
+Open `review.html`. Expect **REVIEW** and exit 1. Two changes occur at export and two at import. The demo creates temporary synthetic inputs and cleans them up after the check. Run `python -m cell_transit --demo` for terminal output only, or `python -m cell_transit` for help. The demo accepts only `--html`, `--json` and `--show-values` as additional options.
+
+### Keep the sample files
+
+To inspect the three files yourself, generate fictional records and try a clean handoff. The generator requires a fresh directory.
 
 ```sh
 python examples/make_demo.py
@@ -42,10 +52,10 @@ python -m cell_transit demo/source.xlsx demo/clean.csv demo/clean.xlsx --key tic
 Expect `PASS` and exit 0 even though the rows moved. Now try a damaged handoff.
 
 ```sh
-python -m cell_transit demo/source.xlsx demo/changed.csv demo/changed.xlsx --key ticket --id student --width student=5 --id badge --date day --blank note --html review.html
+python -m cell_transit demo/source.xlsx demo/changed.csv demo/changed.xlsx --key ticket --id student --width student=5 --id badge --date day --blank note --html changed.html
 ```
 
-Expect exit 1. Open `review.html` locally. Row **2 / 3 / 2** identifies the same record in all three files. The student ID and blank note changed at export. The badge number and calendar day changed at import. Repeat with another HTML name or omit `--html` to print only.
+Expect exit 1. Open `changed.html` locally. Row **2 / 3 / 2** identifies the same record in all three files. The student ID and blank note changed at export. The badge number and calendar day changed at import. Repeat with another HTML name or omit `--html` to print only.
 
 ## Audit a real handoff
 
@@ -70,7 +80,7 @@ Expect exit 1. Open `review.html` locally. Row **2 / 3 / 2** identifies the same
 | 1 | `review` | Inspect the reported rows. A finding can be an intentional conversion. |
 | 2 | `invalid` | Fix the input, arguments, dependencies or report destination and rerun. |
 
-- `--json` prints a deterministic report with the rules, full counts by stage, row counts and up to 200 findings shared across affected stages. Command-line syntax errors print usage on stderr. A header is row 1. CSV numbers count logical records, including a quoted multiline record as one.
+- `--json` prints a deterministic report with the rules, full counts by stage, row counts and up to 200 findings shared across affected stages. With this flag, invalid arguments also return one JSON error on stdout and exit 2. A header is row 1. CSV numbers count logical records, including a quoted multiline record as one.
 - `--html NEW.html` also writes a standalone bilingual report with no scripts or remote assets. It refuses to overwrite any existing file. For a repeatable audit, retain all three inputs and the exact command with the report.
 - Default reports omit paths, key values and cell contents. They include requested column and sheet names, positions, types and counts. **`--show-values` exposes keys and values** in every selected output, including terminal logs. Keep reports in a private folder.
 - `python -m cell_transit --help` lists all options. `python -m unittest discover -s tests -v` runs the synthetic suite.

@@ -1,5 +1,23 @@
 # Reproduce the audit
 
+## CLI update · 2026-12-12
+
+Compared with local commit `e59ddbf38b8794a4acd5ef8ea1464a2c07fd84c0` using the same synthetic data and Python 3.12.16 on macOS arm64. The seven new [first-run tests](tests/test_first_run.py) failed against that baseline and passed after the CLI update. All 35 tests passed in the updated checkout.
+
+| Command following `python -m cell_transit` | Baseline | Updated |
+| --- | --- | --- |
+| No arguments | Usage error, exit 2 | Help with two examples, exit 0 |
+| `--demo --json --html review.html` | Missing required arguments, exit 2 | Four findings, exit 1, temporary inputs cleaned up |
+| `--json` without files | Usage on stderr, exit 2 | One JSON error on stdout, exit 2 |
+
+The demo and the original explicit changed-file command below produced byte-identical JSON and HTML. HTML SHA-256 was `7f35987c1983975989ad4de1938c43e8aef8acb4ecb07b2ad8e61c6bc95e169f`. The audit engine, report format and version field did not change.
+
+**Limits of this check.** The full updated suite ran only on macOS with Python 3.12.16. No GUI, keyboard, narrow-screen, Windows, Linux or remote CI validation was performed for this update. No performance change is claimed. A 10,000-row, 10-column clean baseline run passed in 8.69 CPU seconds and 126.23 elapsed seconds during heavy concurrent load. This is one baseline observation.
+
+Known limitations remain. Extra styled blank cells can trigger header or width errors. Some dates outside selected columns can stop the audit. Malformed workbook cells with contradictory value representations may pass. Use clean input snapshots. If an HTML write is interrupted, discard any partial file and retry with a new name.
+
+## Original baseline
+
 Local check on 2026-12-12, macOS 27.2.1 arm64. Python 3.9.6, 3.12.16 and 3.15.2 each passed 28 tests with the pinned dependencies. [Engine tests](tests/test_engine.py) exercise the readers and stage attribution. [CLI tests](tests/test_cli.py) launch the public commands in subprocesses, including paths with spaces and Chinese characters.
 
 ```sh

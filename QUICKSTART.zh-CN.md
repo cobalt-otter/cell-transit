@@ -24,7 +24,17 @@ py -3 -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-在新目录生成虚构样例。若已有 `demo`，可跳过生成步骤，或用 `python examples/make_demo.py demo2` 并相应替换路径。
+装好依赖后，直接运行一条命令即可试用，无需提供文件。
+
+```sh
+python -m cell_transit --demo --html review.html
+```
+
+打开 `review.html`，应看到导出和导入各两项变化。这是刻意设计的结果，显示 `REVIEW`、退出码 1 表示演示成功。临时样例会自动清理。只看终端结果可省略 `--html review.html`。运行 `python -m cell_transit` 查看帮助。演示模式只能配合 `--html`、`--json` 和 `--show-values`。
+
+## 保留样例并手动核查
+
+想逐个查看源文件时，在新目录生成虚构样例。若已有 `demo`，可跳过生成步骤，或用 `python examples/make_demo.py demo2` 并相应替换路径。
 
 ```sh
 python examples/make_demo.py
@@ -34,10 +44,10 @@ python -m cell_transit demo/source.xlsx demo/clean.csv demo/clean.xlsx --key tic
 第一组只有行序变化，应显示 `PASS`，退出码 0。接着生成一份可以双击打开的离线报告。
 
 ```sh
-python -m cell_transit demo/source.xlsx demo/changed.csv demo/changed.xlsx --key ticket --id student --width student=5 --id badge --date day --blank note --html review.html
+python -m cell_transit demo/source.xlsx demo/changed.csv demo/changed.xlsx --key ticket --id student --width student=5 --id badge --date day --blank note --html changed.html
 ```
 
-应显示 `REVIEW`，退出码 1。打开 `review.html`，找到 **2 / 3 / 2**。这是原工作簿第 2 行、CSV 第 3 条记录和回存工作簿第 2 行，包含表头。CSV 中带引号的多行文本仍算一条记录。
+应显示 `REVIEW`，退出码 1。打开 `changed.html`，找到 **2 / 3 / 2**。这是原工作簿第 2 行、CSV 第 3 条记录和回存工作簿第 2 行，包含表头。CSV 中带引号的多行文本仍算一条记录。
 
 | 阶段 | 样例中发生的事 | 去哪里核对 |
 | --- | --- | --- |
