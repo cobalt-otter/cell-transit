@@ -43,7 +43,16 @@ EMPTY = Value("empty", None)
 MISSING = Value("missing", None)
 
 
+class _InvalidDate(NamedTuple):
+    # Preserve the nonempty cell for row and width checks. Only headers and
+    # selected values should stop the audit for an ambiguous date.
+    value: date
+    reason: str
+
+
 def _value(cell, is_csv, location):
+    if isinstance(cell, _InvalidDate):
+        raise AuditError(f"{location}: {cell.reason}")
     raw = cell if is_csv else getattr(cell, "value", None)
     if not is_csv and getattr(cell, "data_type", None) in ("e", "f"):
         raise AuditError(f"{location}: replace formulas and errors with verified values.")
@@ -171,6 +180,7 @@ def _exact_rows(sheet, stage):
             loc = f"{stage} row {number}"
             cells = list(next(rows))
             column = 0
+            content_width = 0
             for node in element:
                 if node.tag != _CELL:
                     raise AuditError(f"{loc}: re-save the malformed worksheet row.")
@@ -180,6 +190,10 @@ def _exact_rows(sheet, stage):
                     raise AuditError(f"{loc}: use ordered, unique cell coordinates within 256 columns.")
                 column = c
                 raw = cells[c - 1].value
+                # A style-only cell can make a short row look wider. Keep
+                # internal gaps and any XML payload, even a formula or zero.
+                if raw is not None or len(node):
+                    content_width = c
                 position = f"{loc} column {c}"
                 if type(raw) in (int, float):
                     cells[c - 1] = _Number(_decimal(node.findtext(_VALUE), position))
@@ -188,16 +202,21 @@ def _exact_rows(sheet, stage):
                     # Never discard offsets, suffixes or sub-millisecond times.
                     token = node.findtext(_VALUE) or ""
                     if not _ISO_DAY.fullmatch(token):
-                        raise AuditError(f"{position}: verify the ISO date and use a local calendar day.")
+                        cells[c - 1] = _InvalidDate(
+                            raw, "verify the ISO date and use a local calendar day."
+                        )
                 elif (isinstance(raw, datetime) and raw.time() == time.min
                       and node.get("t", "n") == "n"):
                     # openpyxl rounds serials to milliseconds. Do not silently
                     # accept a fractional day rounded to midnight as date-only.
                     serial = _decimal(node.findtext(_VALUE), position)
                     if serial != serial.to_integral_value():
-                        raise AuditError(f"{position}: verify the fractional day and use date-only values.")
+                        cells[c - 1] = _InvalidDate(
+                            raw, "verify the fractional day and use date-only values."
+                        )
             previous = number
             element.clear()
+            del cells[content_width:]
             yield cells
         if next(rows, None) is not None:
             raise AuditError(f"{stage}: re-save the inconsistent worksheet rows.")

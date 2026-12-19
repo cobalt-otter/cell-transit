@@ -59,6 +59,31 @@ class AuditTests(unittest.TestCase):
     def codes(self, **options):
         return [(i["stage"], i["code"]) for i in self.audit(**options)["issues"]]
 
+    def test_trailing_styled_blanks_do_not_extend_xlsx_table(self):
+        for address in ("G1", "G2", "G3"):
+            with self.subTest(address=address):
+                book = Workbook()
+                book.active.append(self.header)
+                book.active.append(self.row)
+                book.active[address].number_format = "0.00"
+                book.save(self.source)
+                book.close()
+                self.assertEqual(self.audit()["status"], "pass")
+
+    def test_real_extra_cells_and_internal_header_gaps_still_fail(self):
+        for extra in (" ", 0, False, "=1"):
+            with self.subTest(extra=extra):
+                self.book(self.source, [self.row + [None, extra]])
+                with self.assertRaisesRegex(AuditError, "width"):
+                    self.audit()
+        self.book(self.source, [self.row], self.header + [None, "extra"])
+        with self.assertRaisesRegex(AuditError, "headers"):
+            self.audit()
+        self.book(self.source, [self.row])
+        self.csv([self.row + [""]])
+        with self.assertRaisesRegex(AuditError, "width"):
+            self.audit()
+
     def test_reordered_columns_rows_dates_and_presence_only(self):
         rows = [[7, "0012", date(2024, 2, 29), "payload"], ["007", "7", "", "  "]]
         self.book(self.source, rows, mac=True)
@@ -193,8 +218,20 @@ class AuditTests(unittest.TestCase):
                 if suffix in ("", "T00:00:00.000"):
                     self.assertEqual(self.audit()["status"], "pass")
                 else:
+                    self.assertEqual(self.audit(dates=[])["status"], "pass")
                     with self.assertRaisesRegex(AuditError, "ISO"):
                         self.audit()
+
+    def test_unchecked_timestamps_do_not_hide_id_changes(self):
+        rows = [["A", "0012", datetime(2025, 1, 1, 23, 59, 59, 999900), ""]]
+        self.book(self.source, rows)
+        self.book(self.returned, rows)
+        self.csv([["A", "12", "2025-01-02", ""]])
+        self.assertEqual(self.codes(dates=[]), [
+            ("export", "leading_zero_loss"), ("import", "id_changed")
+        ])
+        with self.assertRaisesRegex(AuditError, "source row 2 column 3: verify the fractional day"):
+            self.audit()
 
     def test_submillisecond_time_cannot_pass_as_date(self):
         self.book(self.returned, [["A", "0012", date(2024, 2, 29), ""]])

@@ -14,7 +14,7 @@ The demo and the original explicit changed-file command below produced byte-iden
 
 **Limits of this check.** The full updated suite ran only on macOS with Python 3.12.16. No GUI, keyboard, narrow-screen, Windows, Linux or remote CI validation was performed for this update. No performance change is claimed. A 10,000-row, 10-column clean baseline run passed in 8.69 CPU seconds and 126.23 elapsed seconds during heavy concurrent load. This is one baseline observation.
 
-Known limitations remain. Extra styled blank cells can trigger header or width errors. Some dates outside selected columns can stop the audit. Malformed workbook cells with contradictory value representations may pass. Use clean input snapshots. If an HTML write is interrupted, discard any partial file and retry with a new name.
+At that revision, extra styled blank cells could trigger header or width errors. The current reader ignores trailing formatting-only cells within the column limit. ISO suffix and fractional-midnight checks now apply only to headers, keys and checked columns. Workbook parsing errors can still stop the audit anywhere in the sheet. Malformed workbook cells with contradictory value representations may pass. Use clean input snapshots. If an HTML write is interrupted, discard any partial file and retry with a new name.
 
 ## Original baseline
 

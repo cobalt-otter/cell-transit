@@ -87,7 +87,7 @@ Expect exit 1. Open `changed.html` locally. Row **2 / 3 / 2** identifies the sam
 
 ## Input boundaries
 
-Use simple, unmerged tables starting on row 1 with unique text headers. Supply unencrypted XLSX and UTF-8 comma-delimited CSV, optionally with a BOM. CSV rows must match the header width. Completely empty rows are ignored. A nonempty row must have a unique, nonblank key. At least one table must contain data. Formulas and error cells in headers, keys or checked columns stop the audit. Workbooks are opened read-only with external links disabled.
+Use simple, unmerged tables starting on row 1 with unique text headers. Supply unencrypted XLSX and UTF-8 comma-delimited CSV, optionally with a BOM. Trailing XLSX cells containing only formatting do not extend the table. Gaps inside the header still fail. CSV rows must match the header width. Completely empty rows are ignored. A nonempty row must have a unique, nonblank key. At least one table must contain data. Formulas and error cells in headers, keys or checked columns stop the audit. Workbooks are opened read-only with external links disabled.
 
 Each input is limited to 16 MiB, 256 columns, 50,000 data rows including gaps, and a 2,000,000-cell grid including the header. XLSX archives are limited to 2,000 entries and 96 MiB expanded. CSV fields and inspected text cells are limited to 32,767 characters. Use trusted files within these bounds. This tool is not a sandbox for arbitrary hostile documents.
 
