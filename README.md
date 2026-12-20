@@ -2,7 +2,7 @@
 
 **Find the handoff where a spreadsheet value changed.** Compare the original XLSX, the exact CSV that left it, and the XLSX saved by the receiving application. Select a stable key and just the columns you care about. Works offline after installation.
 
-**[简体中文快速入门](QUICKSTART.zh-CN.md)** · [Prior art](PRIOR-ART.md) · [Test evidence](VERIFICATION.md) · [MIT](LICENSE)
+**[简体中文快速入门](QUICKSTART.zh-CN.md)** · [Prior art](PRIOR-ART.md) · [Test evidence](VERIFICATION.md) · [MITNC-1.0](LICENSE)
 
 | Original XLSX | Actual CSV | Returned XLSX | Evidence |
 | --- | --- | --- | --- |
@@ -92,3 +92,5 @@ Use simple, unmerged tables starting on row 1 with unique text headers. Supply u
 Each input is limited to 16 MiB, 256 columns, 50,000 data rows including gaps, and a 2,000,000-cell grid including the header. XLSX archives are limited to 2,000 entries and 96 MiB expanded. CSV fields and inspected text cells are limited to 32,767 characters. Use trusted files within these bounds. This tool is not a sandbox for arbitrary hostile documents.
 
 We use [openpyxl](https://pypi.org/project/openpyxl/) for workbook types, styles and [date systems](https://openpyxl.readthedocs.io/en/stable/datetime.html). A second streaming read with [defusedxml](https://pypi.org/project/defusedxml/) preserves decimal number tokens before comparison. The pinned openpyxl version exposes the internal worksheet stream via `_get_source()`. Retest before upgrading. Excel's ambiguous 1900-02-28 serial date is rejected. Use ISO text for historical dates. Display formatting, formulas, timezone conversions, workbook layout and unrelated fields are outside the audit.
+
+本分支中本项目有权授权的原创材料使用 [MITNC-1.0](LICENSE)。已发布的旧版、第三方组件和单独标注许可的快照，均保留各自的原许可。
