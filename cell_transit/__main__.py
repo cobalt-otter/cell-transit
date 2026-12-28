@@ -48,6 +48,7 @@ def arguments(argv):
         ("id", "identifier stored as text"),
         ("date", "calendar date or YYYY-MM-DD"),
         ("blank", "empty, whitespace-only or present"),
+        ("text", "exact text content and storage type"),
     ):
         parser.add_argument("--" + flag, action="append", default=[], metavar="COLUMN",
                             help=hint + " (repeatable)")
@@ -78,7 +79,7 @@ def arguments(argv):
     if extras:
         usage_error("unknown option or extra argument. Run with --help to check the syntax")
     if args.demo:
-        if (args.source or args.key is not None or args.id or args.date or args.blank or args.width
+        if (args.source or args.key is not None or args.id or args.date or args.blank or args.text or args.width
                 or args.source_sheet is not None or args.returned_sheet is not None):
             usage_error("use --demo only with --json, --html or --show-values")
         args.key, args.id, args.date, args.blank = "ticket", ["student", "badge"], ["day"], ["note"]
@@ -96,8 +97,8 @@ def arguments(argv):
             usage_error("use --width COLUMN=N once per --id column, with N from 1 to 32767")
         widths[name] = int(width)
     args.widths = widths
-    if not (args.id or args.date or args.blank):
-        usage_error("select at least one --id, --date or --blank column")
+    if not (args.id or args.date or args.blank or args.text):
+        usage_error("select at least one --id, --date, --blank or --text column")
     if args.html and args.html.suffix.lower() != ".html":
         usage_error("--html needs a new file ending in .html")
     if args.csv and args.csv.suffix.lower() != ".csv":
@@ -198,8 +199,11 @@ def main(argv=None):
                  returned_sheet=args.returned_sheet)
     try:
         with input_paths(args) as paths:
-            report = audit(*paths, **rules, show_values=args.show_values)
-        report.update(version=VERSION, values_included=args.show_values, rules=rules)
+            report = audit(*paths, **rules, texts=args.text, show_values=args.show_values)
+        display_rules = dict(rules)
+        if args.text:
+            display_rules["texts"] = list(args.text)
+        report.update(version=VERSION, values_included=args.show_values, rules=display_rules)
         if args.html:
             write_html(args.html, html_report(report))
         if args.csv:

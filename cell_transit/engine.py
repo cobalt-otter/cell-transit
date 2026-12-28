@@ -11,15 +11,15 @@ SAMPLE_LIMIT = 200
 BLANKS = ("empty", "whitespace")
 
 
-def _columns(key, ids, dates, blanks, widths):
-    columns = [key, *ids, *dates, *blanks]
+def _columns(key, ids, dates, blanks, widths, texts=()):
+    columns = [key, *ids, *dates, *blanks, *texts]
     if len(columns) < 2 or any(not isinstance(c, str) or not c.strip() for c in columns):
         raise AuditError("configuration: specify a key and at least one nonblank column name.")
     if len(set(columns)) != len(columns):
         raise AuditError("configuration: use separate columns for the key and each check.")
     if any(c not in ids or type(n) is not int or n <= 0 for c, n in widths.items()):
         raise AuditError("configuration: specify positive integer widths for ID columns only.")
-    return columns, ["id"] * len(ids) + ["date"] * len(dates) + ["blank"] * len(blanks)
+    return columns, ["id"] * len(ids) + ["date"] * len(dates) + ["blank"] * len(blanks) + ["text"] * len(texts)
 
 
 def _date_risk(value):
@@ -90,6 +90,11 @@ def _change(before, after, role, original):
                 and original.text == before.text == after.text
                 and original.kind != after.kind and not _date_risk(original)):
             return "date_type_changed"
+    elif role == "text":
+        if before.kind != after.kind:
+            return "value_type_changed"
+        if before.text != after.text:
+            return "text_changed"
     return None
 
 
@@ -137,9 +142,9 @@ class _Findings:
 
 
 def audit(source, exchange, returned, *, key, ids, dates, blanks, widths,
-          source_sheet=None, returned_sheet=None, show_values=False):
+          source_sheet=None, returned_sheet=None, show_values=False, texts=()):
     """Check selected columns by exact key. Input paths must be pathlib Paths."""
-    names, roles = _columns(key, ids, dates, blanks, widths)
+    names, roles = _columns(key, ids, dates, blanks, widths, texts)
     first = read_table(source, "source", names, source_sheet)
     middle = read_table(exchange, "csv", names)
     last = read_table(returned, "returned", names, returned_sheet)
