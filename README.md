@@ -94,3 +94,8 @@ Each input is limited to 16 MiB, 256 columns, 50,000 data rows including gaps, a
 We use [openpyxl](https://pypi.org/project/openpyxl/) for workbook types, styles and [date systems](https://openpyxl.readthedocs.io/en/stable/datetime.html). A second streaming read with [defusedxml](https://pypi.org/project/defusedxml/) preserves decimal number tokens before comparison. The pinned openpyxl version exposes the internal worksheet stream via `_get_source()`. Retest before upgrading. Excel's ambiguous 1900-02-28 serial date is rejected. Use ISO text for historical dates. Display formatting, formulas, timezone conversions, workbook layout and unrelated fields are outside the audit.
 
 本分支中本项目有权授权的原创材料使用 [MITNC-1.0](LICENSE)。已发布的旧版、第三方组件和单独标注许可的快照，均保留各自的原许可。
+
+
+## Sample CSV and code counts (1.1.0)
+
+Pass `--csv NEW.csv` to also write the bounded finding samples (`sample_limit`, default 200) as a BOM-prefixed CSV with exclusive creation. Like JSON/HTML, key and cell values are omitted unless `--show-values` is set; string fields are guarded against spreadsheet formula injection. JSON reports add `counts_by_code`, `sample_limit` and `samples_truncated` without removing prior fields. Exit codes remain `0` pass, `1` review and `2` invalid input/output.

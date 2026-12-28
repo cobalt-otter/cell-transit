@@ -101,9 +101,11 @@ class _Findings:
         self.show_values = show_values
         self.samples = {s: [] for s in ("source", "export", "import")}
         self.counts = dict.fromkeys(self.samples, 0)
+        self.code_counts = Counter()
 
     def add(self, stage, code, key, column, before, after):
         self.counts[stage] += 1
+        self.code_counts[code] += 1
         if len(self.samples[stage]) >= SAMPLE_LIMIT:
             return
         item = {"stage": stage, "code": code, "column": column,
@@ -126,7 +128,10 @@ class _Findings:
             "status": "review" if total else "pass",
             "rows": {name: len(table) for name, table in self.tables.items()},
             "counts": self.counts,
+            "counts_by_code": dict(sorted(self.code_counts.items())),
             "issue_count": total,
+            "sample_limit": SAMPLE_LIMIT,
+            "samples_truncated": total > len(issues),
             "issues": issues,
         }
 
