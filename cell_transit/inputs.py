@@ -1,7 +1,10 @@
 """Read a bounded, rectangular table without evaluating workbook formulas."""
 
 import csv
+import io
+import os
 import re
+import stat
 import warnings
 from contextlib import closing
 from datetime import date, datetime, time, timedelta
@@ -247,18 +250,33 @@ def _workbook(stream, stage, names, sheet):
 
 def read_table(path: Path, stage: str, names, sheet=None) -> Table:
     """Translate parser and filesystem errors at the privacy boundary."""
+    fd = -1
+    raw = None
     try:
-        if not path.is_file() or path.stat().st_size > MAX_FILE:
+        before = path.lstat()
+        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(path, flags)
+        raw = os.fdopen(fd, "rb")
+        fd = -1
+        info = os.fstat(raw.fileno())
+        if (stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode)
+                or not stat.S_ISREG(info.st_mode) or not os.path.samestat(before, info)
+                or info.st_size > MAX_FILE):
             raise AuditError(f"{stage}: supply a regular file of at most 16 MiB.")
         if stage == "csv":
-            with path.open("r", encoding="utf-8-sig", newline="") as stream:
+            with raw:
+                stream = io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")
                 return _read_rows(csv.reader(stream, strict=True), stage, names)
-        # openpyxl warnings may include workbook values and document metadata.
-        with path.open("rb") as stream, warnings.catch_warnings():
+        with raw, warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            return _workbook(stream, stage, names, sheet)
+            return _workbook(raw, stage, names, sheet)
     except AuditError:
         raise
     except Exception:
         hint = "a UTF-8 comma-delimited CSV" if stage == "csv" else "a valid, unencrypted XLSX"
         raise AuditError(f"{stage}: cannot read input. Check file access and re-save as {hint}.") from None
+    finally:
+        if raw is not None and not raw.closed:
+            raw.close()
+        elif fd >= 0:
+            os.close(fd)

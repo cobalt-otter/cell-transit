@@ -24,6 +24,8 @@ CODES = {
     "id_became_number": ("Text ID became numeric", "文本编号转为数字"),
     "date_changed": ("Date representation or day changed", "日期表示或日期值改变"),
     "date_type_changed": ("Workbook date type changed", "工作簿日期类型改变"),
+    "value_type_changed": ("Text cell storage type changed", "文本列单元格类型改变"),
+    "text_changed": ("Text value changed", "文本内容改变"),
 }
 
 
@@ -45,6 +47,8 @@ def _rules(report):
         for name in r[category]:
             width = r["widths"].get(name)
             yield f"{label} {_label(name)}" + (f" × {width}" if width else "")
+    for name in r.get("texts", ()):
+        yield f"Text {_label(name)}"
     for field, name in (("source_sheet", "Source sheet"), ("returned_sheet", "Returned sheet")):
         if r[field] is not None:
             yield name + " " + _label(r[field])

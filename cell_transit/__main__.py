@@ -1,5 +1,7 @@
 """Command-line entry point for Cell Transit."""
 import argparse
+import csv
+import io
 import json
 import os
 import sys
@@ -8,7 +10,7 @@ from pathlib import Path
 
 from .report import html_report, text_report
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 def invalid(message, as_json):
@@ -46,6 +48,7 @@ def arguments(argv):
         ("id", "identifier stored as text"),
         ("date", "calendar date or YYYY-MM-DD"),
         ("blank", "empty, whitespace-only or present"),
+        ("text", "exact text content and storage type"),
     ):
         parser.add_argument("--" + flag, action="append", default=[], metavar="COLUMN",
                             help=hint + " (repeatable)")
@@ -56,6 +59,8 @@ def arguments(argv):
     parser.add_argument("--json", action="store_true", help="emit stable JSON to stdout")
     parser.add_argument("--html", type=Path, metavar="NEW.html",
                         help="also write a standalone report to a new .html file")
+    parser.add_argument("--csv", type=Path, metavar="NEW.csv",
+                        help="also write bounded sample findings to a new .csv file")
     parser.add_argument("--show-values", action="store_true",
                         help="include potentially private keys and cell values in all outputs")
     def usage_error(message):
@@ -74,7 +79,7 @@ def arguments(argv):
     if extras:
         usage_error("unknown option or extra argument. Run with --help to check the syntax")
     if args.demo:
-        if (args.source or args.key is not None or args.id or args.date or args.blank or args.width
+        if (args.source or args.key is not None or args.id or args.date or args.blank or args.text or args.width
                 or args.source_sheet is not None or args.returned_sheet is not None):
             usage_error("use --demo only with --json, --html or --show-values")
         args.key, args.id, args.date, args.blank = "ticket", ["student", "badge"], ["day"], ["note"]
@@ -92,10 +97,12 @@ def arguments(argv):
             usage_error("use --width COLUMN=N once per --id column, with N from 1 to 32767")
         widths[name] = int(width)
     args.widths = widths
-    if not (args.id or args.date or args.blank):
-        usage_error("select at least one --id, --date or --blank column")
+    if not (args.id or args.date or args.blank or args.text):
+        usage_error("select at least one --id, --date, --blank or --text column")
     if args.html and args.html.suffix.lower() != ".html":
         usage_error("--html needs a new file ending in .html")
+    if args.csv and args.csv.suffix.lower() != ".csv":
+        usage_error("--csv needs a new file ending in .csv")
     return args
 
 
@@ -140,6 +147,45 @@ def write_html(path, document):
         raise ReportError("Cannot write report. Check the destination directory and permissions.") from None
 
 
+def _csv_safe(value):
+    text = "" if value is None else str(value)
+    if text.lstrip(" \t\r\n\ufeff")[:1] in ("=", "+", "-", "@"):
+        text = "'" + text
+    return text
+
+
+def write_csv(path, report):
+    if os.name == "nt" and (":" in path.name or path.name.split(".")[0].upper() in {
+        "CON", "PRN", "AUX", "NUL", *("COM" + str(n) for n in range(10)),
+        *("LPT" + str(n) for n in range(10)),
+    }):
+        raise ReportError("Choose a regular CSV file name.")
+    private = report["values_included"]
+    header = ["stage", "source_row", "csv_row", "returned_row", "column", "code",
+              "before_type", "after_type"]
+    if private:
+        header.extend(["key", "before", "after"])
+    rows = [header]
+    for item in report["issues"]:
+        row = [
+            item["stage"], item["source_row"] or "", item["csv_row"] or "",
+            item["returned_row"] or "", _csv_safe(item["column"]), item["code"],
+            item["before_type"], item["after_type"],
+        ]
+        if private:
+            row.extend([_csv_safe(item.get("key")), _csv_safe(item.get("before")),
+                        _csv_safe(item.get("after"))])
+        rows.append(row)
+    try:
+        with open(path, "x", encoding="utf-8-sig", newline="",
+                  opener=lambda name, flags: os.open(name, flags, 0o600)) as handle:
+            csv.writer(handle, lineterminator="\r\n").writerows(rows)
+    except FileExistsError:
+        raise ReportError("CSV already exists. Choose a new --csv path.") from None
+    except OSError:
+        raise ReportError("Cannot write CSV. Check the destination directory and permissions.") from None
+
+
 def main(argv=None):
     args = arguments(argv)
     try:
@@ -153,10 +199,15 @@ def main(argv=None):
                  returned_sheet=args.returned_sheet)
     try:
         with input_paths(args) as paths:
-            report = audit(*paths, **rules, show_values=args.show_values)
-        report.update(version=VERSION, values_included=args.show_values, rules=rules)
+            report = audit(*paths, **rules, texts=args.text, show_values=args.show_values)
+        display_rules = dict(rules)
+        if args.text:
+            display_rules["texts"] = list(args.text)
+        report.update(version=VERSION, values_included=args.show_values, rules=display_rules)
         if args.html:
             write_html(args.html, html_report(report))
+        if args.csv:
+            write_csv(args.csv, report)
     except (AuditError, ReportError) as exc:
         if args.json:
             print(json.dumps({"status": "invalid", "error": str(exc)}, sort_keys=True))
